@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator Pengawet & Pemanis - BPOM</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 700px; margin: auto; }
+    label { display: block; margin-top: 12px; font-weight: bold; }
+    select, input { width: 100%; padding: 8px; }
+    .result { margin-top: 20px; padding: 15px; border-radius: 8px; white-space: pre-line; }
+    .ok { background: #d4f8d4; }
+    .fail { background: #ffd4d4; }
+  </style>
+</head>
+<body>
+  <h2>🔬 CALEXS - Calculator Bahan Tambahan (PerBPOM 29/2023)</h2>
+
+  <label>Jenis Bahan</label>
+  <select id="bahan">
+    <option value="">-- pilih --</option>
+    <option value="Natrium Benzoat">Natrium Benzoat</option>
+    <option value="Kalium Sorbat">Kalium Sorbat</option>
+    <option value="Sorbitol">Sorbitol</option>
+    <option value="Sukralosa">Sukralosa</option>
+  </select>
+
+  <label>Jumlah dalam Formula (mg)</label>
+  <input type="number" id="jumlah" />
+
+  <label>Bobot Sediaan / Bobot Cangkang Penyalut / Rekonstitusi (kecuali pengawet) (mg)</label>
+  <input type="number" id="bobot" />
+
+  <button onclick="cek()" style="margin-top:15px;padding:10px 20px;">Hitung & Cek Compliance</button>
+
+  <div id="hasil" class="result" style="display:none;"></div>
+
+  <script>
+    // Database: batas maksimum (mg/kg), BM regulasi (g/mol), BM formula (g/mol)
+    const batas_maks = {
+      "Natrium Benzoat": 2000, // mg/kg (setara asam benzoat)
+      "Kalium Sorbat": 2000,
+      "Sorbitol": 20000,
+      "Sukralosa": 750
+    };
+
+    const bm_reg = {
+      "Natrium Benzoat": 122.12, // BM asam benzoat (regulasi)
+      "Kalium Sorbat": 112.13,
+      "Sorbitol": 182.17,
+      "Sukralosa": 397.64
+    };
+
+    const bm_formula = {
+      "Natrium Benzoat": 144.11, // BM sodium benzoate (formula)
+      "Kalium Sorbat": 150.22,
+      "Sorbitol": 182.17,
+      "Sukralosa": 397.64
+    };
+
+    function cek() {
+      const bahan = document.getElementById('bahan').value;
+      const jumlah = Number(document.getElementById('jumlah').value); // mg
+      const bobot = Number(document.getElementById('bobot').value); // mg
+      const div = document.getElementById('hasil');
+
+      if (!bahan || !jumlah || !bobot) {
+        alert('Lengkapi semua data.');
+        return;
+      }
+
+      // pastikan key bahan cocok dengan database
+      if (!batas_maks.hasOwnProperty(bahan) || !bm_reg.hasOwnProperty(bahan) || !bm_formula.hasOwnProperty(bahan)) {
+        div.className = 'result fail';
+        div.style.display = 'block';
+        div.innerText = 'Data bahan tidak lengkap di database. Silakan periksa daftar bahan di script.';
+        return;
+      }
+
+      const bm_asam = bm_reg[bahan];
+      const bm_salt = bm_formula[bahan];
+      const faktor_konversi = bm_asam / bm_salt; // konversi mass basis
+
+      // Hitung konsentrasi dalam mg/kg (sesuai unit batas yang kamu minta)
+      // bobot (mg) -> bobot (kg) = bobot / 1,000,000
+      // konsentrasi mg/kg = jumlah (mg) / bobot(kg) = jumlah * 1,000,000 / bobot
+      const konsentrasi_mg_per_kg = (jumlah * 1000000) / bobot;
+
+      // Konversi ke bentuk yang dipersyaratkan (misal garam -> asam)
+      const konsentrasi_setara_mg_per_kg = konsentrasi_mg_per_kg * faktor_konversi;
+
+      const max = batas_maks[bahan];
+
+      let pesan = `Bahan: ${bahan}
+BM Formula: ${bm_salt} g/mol
+BM Regulasi (asam): ${bm_asam} g/mol
+Faktor Konversi: ${faktor_konversi.toFixed(4)}
+
+` +
+                  `Konsentrasi (mg/kg): ${konsentrasi_mg_per_kg.toFixed(2)}
+` +
+                  `Konsentrasi setara (mg/kg, bentuk regulasi): ${konsentrasi_setara_mg_per_kg.toFixed(2)}
+` +
+                  `Batas maksimum (mg/kg): ${max}
+`;
+
+      if (konsentrasi_setara_mg_per_kg <= max) {
+        pesan = `✔ COMPLIANT
+
+` + pesan;
+        div.className = 'result ok';
+      } else {
+        pesan = `✘ TIDAK SESUAI (NC)
+
+` + pesan + `Melebihi batas!`;
+        div.className = 'result fail';
+      }
+
+      // Tambahkan kesimpulan
+      if (konsentrasi_setara_mg_per_kg <= max) {
+        pesan += `
+Kesimpulan: Memenuhi Syarat`;
+      } else {
+        pesan += `
+Kesimpulan: Tidak Memenuhi Syarat`;
+      }
+
+      div.innerText = pesan;
+      div.style.display = 'block';
+    }
+  </script>
+</body>
+</html>
